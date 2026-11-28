@@ -169,6 +169,8 @@ function startGateway() {
   let stdoutBuffer = '';
   gateway.stdout.on('data', (chunk) => {
     stdoutBuffer += chunk.toString('utf8');
+    // Prevent an unexpected child output stream from growing without bounds.
+    if (stdoutBuffer.length > 32768) stdoutBuffer = stdoutBuffer.slice(-16384);
     const lines = stdoutBuffer.split('\n');
     stdoutBuffer = lines.pop() || '';
     for (const line of lines) {
@@ -179,8 +181,29 @@ function startGateway() {
           state = 'ready';
           failureCode = null;
         }
+        // Store only diagnostic event names and a small allowlist of safe fields.
+        // Never persist worker codes, wallet data, tokens, or full payloads.
+        const safeFields = ['at', 'event', 'traceId', 'reason', 'code', 'signal', 'accepted', 'status', 'pendingAuthCount'];
+        const safeEvent = {};
+        for (const key of safeFields) {
+          if (typeof event[key] === 'string' || typeof event[key] === 'number' || typeof event[key] === 'boolean') {
+            safeEvent[key] = String(event[key]).slice(0, 240);
+          }
+        }
+        if (safeEvent.event) {
+          const dir = path.join(ROOT, 'tmp', 'mine-me-gateway');
+          fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+          try { fs.chmodSync(dir, 0o700); } catch {}
+          const file = path.join(dir, 'gateway-events.log');
+          const logLine = JSON.stringify(safeEvent) + '\n';
+          if (fs.existsSync(file) && fs.statSync(file).size > 65536) {
+            fs.writeFileSync(file, '', { mode: 0o600 });
+          }
+          fs.appendFileSync(file, logLine, { mode: 0o600 });
+          try { fs.chmodSync(file, 0o600); } catch {}
+        }
       } catch {
-        // Ignore non-JSON child output.
+        // Ignore non-JSON child output and keep the Passenger adapter alive.
       }
     }
   });
