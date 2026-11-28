@@ -9,7 +9,7 @@ class MineMeConfig {
   );
   static const apiBaseUrl = String.fromEnvironment(
     'MINE_ME_API_BASE_URL',
-    defaultValue: 'https://mine-me.671btweb.workers.dev/minime',
+    defaultValue: 'https://mine-me.671btweb.workers.dev/mineme',
   );
   static const consentVersion = '2026-11-19-v1';
 }
