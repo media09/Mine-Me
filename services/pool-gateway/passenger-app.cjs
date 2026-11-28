@@ -184,8 +184,24 @@ function startGateway() {
       }
     }
   });
-  gateway.stderr.on('data', () => {
-    // Do not expose child diagnostics or environment details in public responses.
+  gateway.stderr.on('data', (chunk) => {
+    // Keep startup diagnostics private in the cPanel app directory. Never expose
+    // child stderr through the public health endpoint.
+    try {
+      const dir = path.join(ROOT, 'tmp', 'mine-me-gateway');
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      try { fs.chmodSync(dir, 0o700); } catch {}
+      const file = path.join(dir, 'gateway-startup.log');
+      const line = new Date().toISOString() + ' ' +
+        String(chunk).replace(/[\\r\\n]+/g, ' ').slice(0, 2000) + '\\n';
+      if (fs.existsSync(file) && fs.statSync(file).size > 65536) {
+        fs.writeFileSync(file, '', { mode: 0o600 });
+      }
+      fs.appendFileSync(file, line, { mode: 0o600 });
+      try { fs.chmodSync(file, 0o600); } catch {}
+    } catch {
+      // Diagnostics must never crash the Passenger adapter.
+    }
   });
   gateway.once('error', () => fail('GATEWAY_SPAWN_FAILED'));
   gateway.once('exit', (code, signal) => {
