@@ -48,19 +48,29 @@ extern "C" MM_EXPORT int mm_randomx_init(const char* seed_hash_hex, int request_
   if (!decode_hex_32(seed_hash_hex, seed)) return -1;
   release_locked();
 
+#if defined(__ANDROID__)
+  // Use RandomX's portable interpreter on Android. Do not enable JIT or
+  // hardware AES here: either can issue instructions unsupported by some
+  // ARM64 phone CPUs and terminate the whole process with SIGILL.
+  const randomx_flags cache_flags = RANDOMX_FLAG_DEFAULT;
+  const randomx_flags vm_flags = RANDOMX_FLAG_DEFAULT;
+  const bool use_fast_mode = false;
+#else
   const randomx_flags supported = randomx_get_flags();
   const randomx_flags cache_flags = static_cast<randomx_flags>(
     static_cast<int>(supported) & (RANDOMX_FLAG_JIT | RANDOMX_FLAG_ARGON2)
   );
+  const randomx_flags vm_flags = static_cast<randomx_flags>(
+    static_cast<int>(supported) & (RANDOMX_FLAG_HARD_AES | RANDOMX_FLAG_JIT)
+  );
+  const bool use_fast_mode = request_fast_mode != 0;
+#endif
+
   cache_handle = randomx_alloc_cache(cache_flags);
   if (!cache_handle) return -2;
   randomx_init_cache(cache_handle, seed, sizeof(seed));
 
-  randomx_flags vm_flags = static_cast<randomx_flags>(
-    static_cast<int>(supported) & (RANDOMX_FLAG_HARD_AES | RANDOMX_FLAG_JIT)
-  );
-
-  if (request_fast_mode != 0) {
+  if (use_fast_mode) {
     dataset_handle = randomx_alloc_dataset(RANDOMX_FLAG_DEFAULT);
     if (dataset_handle) {
       const unsigned long total = randomx_dataset_item_count();
@@ -76,11 +86,17 @@ extern "C" MM_EXPORT int mm_randomx_init(const char* seed_hash_hex, int request_
         });
       }
       for (auto& thread : threads) thread.join();
-      vm_flags = static_cast<randomx_flags>(static_cast<int>(vm_flags) | RANDOMX_FLAG_FULL_MEM);
     }
   }
 
-  vm_handle = randomx_create_vm(vm_flags, cache_handle, dataset_handle);
+  randomx_flags effective_vm_flags = vm_flags;
+  if (dataset_handle) {
+    effective_vm_flags = static_cast<randomx_flags>(
+      static_cast<int>(effective_vm_flags) | RANDOMX_FLAG_FULL_MEM
+    );
+  }
+
+  vm_handle = randomx_create_vm(effective_vm_flags, cache_handle, dataset_handle);
   if (!vm_handle) {
     release_locked();
     return -3;
