@@ -48,7 +48,7 @@ extern "C" MM_EXPORT int mm_randomx_init(const char* seed_hash_hex, int request_
   if (!decode_hex_32(seed_hash_hex, seed)) return -1;
   release_locked();
 
-// randomx_get_flags() performs runtime CPU capability detection. On Android
+  // randomx_get_flags() performs runtime CPU capability detection. On Android
   // the RandomX library is compiled for the ARMv8-A baseline (without +crypto),
   // so enabling JIT is safe on AArch64; HARD_AES is enabled only when Android's
   // HWCAP reports AES support. Devices without AES keep JIT with software AES,
