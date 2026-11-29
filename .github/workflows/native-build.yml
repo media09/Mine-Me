@@ -4,8 +4,10 @@ on:
   push:
     branches:
       - feature/mine-me-installable-app
+      - fix/android-randomx-argon2-portable
     paths:
       - "apps/native/**"
+      - ".github/workflows/native-build.yml"
   workflow_dispatch:
 
 concurrency:
@@ -20,19 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            target: apk
-            artifact: android-apk
-          - os: windows-latest
-            target: windows
-            artifact: windows-desktop
-          - os: ubuntu-latest
-            target: linux
-            artifact: linux-desktop
-          - os: macos-latest
-            target: macos
-            artifact: macos-desktop
+        include: ${{ fromJSON(github.ref == 'refs/heads/fix/android-randomx-argon2-portable' && '[{"os":"ubuntu-latest","target":"apk","artifact":"android-apk"}]' || '[{"os":"ubuntu-latest","target":"apk","artifact":"android-apk"},{"os":"windows-latest","target":"windows","artifact":"windows-desktop"},{"os":"ubuntu-latest","target":"linux","artifact":"linux-desktop"},{"os":"macos-latest","target":"macos","artifact":"macos-desktop"}]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
