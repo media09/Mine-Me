@@ -22,6 +22,14 @@ endif()
 if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
   set(RANDOMX_CMAKE_FILE "${randomx_upstream_SOURCE_DIR}/CMakeLists.txt")
   file(READ "${RANDOMX_CMAKE_FILE}" RANDOMX_CMAKE_CONTENT)
+  string(FIND
+    "${RANDOMX_CMAKE_CONTENT}"
+    "add_flag(\"-march=armv8-a+crypto\")"
+    RANDOMX_CRYPTO_FLAG_POSITION
+  )
+  if(RANDOMX_CRYPTO_FLAG_POSITION EQUAL -1)
+    message(FATAL_ERROR "RandomX ARM64 crypto compiler flag was not found; refusing a potentially non-portable Android build.")
+  endif()
   string(REPLACE
     "add_flag(\"-march=armv8-a+crypto\")"
     "add_flag(\"-march=armv8-a\")"
