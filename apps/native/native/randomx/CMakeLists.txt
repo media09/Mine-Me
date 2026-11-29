@@ -17,11 +17,19 @@ endif()
 # Android ARM64 must remain runnable on the Android ARMv8-A baseline.
 # RandomX's upstream "default" ARM64 build adds +crypto, which lets the
 # compiler emit AES instructions even when the phone does not support them.
-# Keep the JIT sources available for other platforms, but compile Android's
-# portable interpreter without requiring the optional crypto extension.
+# Keep the AArch64 JIT available while compiling all code for the portable
+# ARMv8-A baseline. Runtime HWCAP detection decides whether hardware AES is safe.
 if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
   set(RANDOMX_CMAKE_FILE "${randomx_upstream_SOURCE_DIR}/CMakeLists.txt")
   file(READ "${RANDOMX_CMAKE_FILE}" RANDOMX_CMAKE_CONTENT)
+  string(FIND
+    "${RANDOMX_CMAKE_CONTENT}"
+    "add_flag(\"-march=armv8-a+crypto\")"
+    RANDOMX_CRYPTO_FLAG_POSITION
+  )
+  if(RANDOMX_CRYPTO_FLAG_POSITION EQUAL -1)
+    message(FATAL_ERROR "RandomX ARM64 crypto compiler flag was not found; refusing a potentially non-portable Android build.")
+  endif()
   string(REPLACE
     "add_flag(\"-march=armv8-a+crypto\")"
     "add_flag(\"-march=armv8-a\")"

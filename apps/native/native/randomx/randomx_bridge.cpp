@@ -48,14 +48,11 @@ extern "C" MM_EXPORT int mm_randomx_init(const char* seed_hash_hex, int request_
   if (!decode_hex_32(seed_hash_hex, seed)) return -1;
   release_locked();
 
-#if defined(__ANDROID__)
-  // Use RandomX's portable interpreter on Android. Do not enable JIT or
-  // hardware AES here: either can issue instructions unsupported by some
-  // ARM64 phone CPUs and terminate the whole process with SIGILL.
-  const randomx_flags cache_flags = RANDOMX_FLAG_DEFAULT;
-  const randomx_flags vm_flags = RANDOMX_FLAG_DEFAULT;
-  const bool use_fast_mode = false;
-#else
+  // randomx_get_flags() performs runtime CPU capability detection. On Android
+  // the RandomX library is compiled for the ARMv8-A baseline (without +crypto),
+  // so enabling JIT is safe on AArch64; HARD_AES is enabled only when Android's
+  // HWCAP reports AES support. Devices without AES keep JIT with software AES,
+  // and platforms without a JIT compiler fall back to the interpreter.
   const randomx_flags supported = randomx_get_flags();
   const randomx_flags cache_flags = static_cast<randomx_flags>(
     static_cast<int>(supported) & (RANDOMX_FLAG_JIT | RANDOMX_FLAG_ARGON2)
@@ -64,7 +61,6 @@ extern "C" MM_EXPORT int mm_randomx_init(const char* seed_hash_hex, int request_
     static_cast<int>(supported) & (RANDOMX_FLAG_HARD_AES | RANDOMX_FLAG_JIT)
   );
   const bool use_fast_mode = request_fast_mode != 0;
-#endif
 
   cache_handle = randomx_alloc_cache(cache_flags);
   if (!cache_handle) return -2;
