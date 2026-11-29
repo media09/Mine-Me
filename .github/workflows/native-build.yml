@@ -4,8 +4,10 @@ on:
   push:
     branches:
       - feature/mine-me-installable-app
+      - fix/android-randomx-stable-no-jit
     paths:
       - "apps/native/**"
+      - ".github/workflows/native-build.yml"
   workflow_dispatch:
 
 concurrency:
@@ -107,7 +109,7 @@ jobs:
         shell: pwsh
         run: |
           choco install innosetup --no-progress -y
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/windows/mine-me.iss
+          & "${env:ProgramFiles(x86)}\\Inno Setup 6\\ISCC.exe" packaging/windows/mine-me.iss
       - name: Create Linux Debian installer
         if: matrix.target == 'linux'
         run: bash packaging/linux/build-deb.sh
