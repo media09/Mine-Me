@@ -13,6 +13,24 @@ FetchContent_GetProperties(randomx_upstream)
 if(NOT randomx_upstream_POPULATED)
   FetchContent_Populate(randomx_upstream)
 endif()
+
+# Android ARM64 must remain runnable on the Android ARMv8-A baseline.
+# RandomX's upstream "default" ARM64 build adds +crypto, which lets the
+# compiler emit AES instructions even when the phone does not support them.
+# Keep the JIT sources available for other platforms, but compile Android's
+# portable interpreter without requiring the optional crypto extension.
+if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
+  set(RANDOMX_CMAKE_FILE "${randomx_upstream_SOURCE_DIR}/CMakeLists.txt")
+  file(READ "${RANDOMX_CMAKE_FILE}" RANDOMX_CMAKE_CONTENT)
+  string(REPLACE
+    "add_flag(\"-march=armv8-a+crypto\")"
+    "add_flag(\"-march=armv8-a\")"
+    RANDOMX_CMAKE_CONTENT
+    "${RANDOMX_CMAKE_CONTENT}"
+  )
+  file(WRITE "${RANDOMX_CMAKE_FILE}" "${RANDOMX_CMAKE_CONTENT}")
+endif()
+
 add_subdirectory(${randomx_upstream_SOURCE_DIR} ${randomx_upstream_BINARY_DIR} EXCLUDE_FROM_ALL)
 
 add_library(mine_me_randomx SHARED randomx_bridge.cpp)
